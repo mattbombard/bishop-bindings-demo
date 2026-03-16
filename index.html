@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bishop Bindings — Production & Cost Management Platform</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0f1117;
+  --surface: #1a1d27;
+  --surface2: #232733;
+  --border: #2e3341;
+  --text: #e4e7ef;
+  --text-dim: #8b90a0;
+  --accent: #4f8cff;
+  --accent-glow: rgba(79,140,255,0.15);
+  --green: #34d399;
+  --green-dim: rgba(52,211,153,0.12);
+  --red: #f87171;
+  --red-dim: rgba(248,113,113,0.12);
+  --orange: #fbbf24;
+  --orange-dim: rgba(251,191,36,0.12);
+  --purple: #a78bfa;
+  --purple-dim: rgba(167,139,250,0.12);
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'Inter',system-ui,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+a { color:var(--accent); text-decoration:none; }
+
+/* Layout */
+.app { display:flex; min-height:100vh; }
+.sidebar { width:240px; background:var(--surface); border-right:1px solid var(--border); display:flex; flex-direction:column; position:fixed; top:0; left:0; bottom:0; z-index:100; }
+.sidebar-logo { padding:24px 20px 20px; border-bottom:1px solid var(--border); }
+.sidebar-logo h1 { font-size:16px; font-weight:700; letter-spacing:-0.3px; }
+.sidebar-logo h1 span { color:var(--accent); }
+.sidebar-logo p { font-size:11px; color:var(--text-dim); margin-top:2px; letter-spacing:0.5px; text-transform:uppercase; }
+.sidebar-nav { flex:1; padding:12px 8px; overflow-y:auto; }
+.nav-section { font-size:10px; text-transform:uppercase; letter-spacing:1px; color:var(--text-dim); padding:16px 12px 6px; }
+.nav-item { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:var(--radius-sm); cursor:pointer; font-size:13.5px; font-weight:500; color:var(--text-dim); transition:all .15s; }
+.nav-item:hover { background:var(--surface2); color:var(--text); }
+.nav-item.active { background:var(--accent-glow); color:var(--accent); }
+.nav-item svg { width:18px; height:18px; flex-shrink:0; }
+.sidebar-footer { padding:16px; border-top:1px solid var(--border); }
+.sidebar-footer .badge { display:inline-block; background:linear-gradient(135deg,var(--accent),var(--purple)); color:#fff; font-size:10px; font-weight:700; padding:3px 8px; border-radius:20px; letter-spacing:0.5px; }
+.sidebar-footer p { font-size:11px; color:var(--text-dim); margin-top:6px; }
+
+.main { flex:1; margin-left:240px; }
+.topbar { height:56px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; padding:0 28px; background:var(--surface); position:sticky; top:0; z-index:50; }
+.topbar-left { display:flex; align-items:center; gap:16px; }
+.topbar-left h2 { font-size:15px; font-weight:600; }
+.topbar-right { display:flex; align-items:center; gap:12px; }
+.topbar-sync { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--green); background:var(--green-dim); padding:5px 12px; border-radius:20px; }
+.topbar-sync .dot { width:6px; height:6px; border-radius:50%; background:var(--green); animation:pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+.avatar { width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,var(--accent),var(--purple)); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:#fff; }
+
+.content { padding:24px 28px 40px; }
+
+/* Page sections */
+.page { display:none; }
+.page.active { display:block; }
+
+/* KPI Cards */
+.kpi-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:24px; }
+.kpi-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px; position:relative; overflow:hidden; }
+.kpi-card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; }
+.kpi-card.blue::before { background:var(--accent); }
+.kpi-card.green::before { background:var(--green); }
+.kpi-card.orange::before { background:var(--orange); }
+.kpi-card.purple::before { background:var(--purple); }
+.kpi-label { font-size:12px; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:8px; }
+.kpi-value { font-size:28px; font-weight:700; letter-spacing:-1px; }
+.kpi-sub { font-size:12px; margin-top:6px; display:flex; align-items:center; gap:4px; }
+.kpi-sub.up { color:var(--green); }
+.kpi-sub.down { color:var(--red); }
+.kpi-sub.neutral { color:var(--text-dim); }
+
+/* Charts grid */
+.charts-row { display:grid; grid-template-columns:2fr 1fr; gap:16px; margin-bottom:24px; }
+.chart-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px; }
+.chart-card h3 { font-size:14px; font-weight:600; margin-bottom:16px; }
+.chart-wrap { position:relative; height:260px; }
+.charts-row-equal { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:24px; }
+
+/* Tables */
+.table-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; margin-bottom:24px; }
+.table-header { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:1px solid var(--border); }
+.table-header h3 { font-size:14px; font-weight:600; }
+.table-actions { display:flex; gap:8px; }
+.btn { padding:7px 14px; border-radius:var(--radius-sm); font-size:12.5px; font-weight:600; cursor:pointer; border:none; transition:all .15s; font-family:inherit; }
+.btn-primary { background:var(--accent); color:#fff; }
+.btn-primary:hover { background:#6ba0ff; }
+.btn-secondary { background:var(--surface2); color:var(--text); border:1px solid var(--border); }
+.btn-secondary:hover { background:var(--border); }
+.btn-sm { padding:5px 10px; font-size:11.5px; }
+table { width:100%; border-collapse:collapse; }
+thead th { text-align:left; padding:10px 16px; font-size:11px; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-dim); border-bottom:1px solid var(--border); font-weight:600; white-space:nowrap; }
+tbody td { padding:11px 16px; font-size:13px; border-bottom:1px solid var(--border); }
+tbody tr:hover { background:var(--surface2); }
+tbody tr:last-child td { border-bottom:none; }
+
+/* Status badges */
+.status { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:20px; font-size:11.5px; font-weight:600; }
+.status-active { background:var(--green-dim); color:var(--green); }
+.status-planning { background:var(--accent-glow); color:var(--accent); }
+.status-completed { background:var(--surface2); color:var(--text-dim); }
+.status-low { background:var(--red-dim); color:var(--red); }
+.status-ok { background:var(--green-dim); color:var(--green); }
+.status-warning { background:var(--orange-dim); color:var(--orange); }
+.status-hold { background:var(--orange-dim); color:var(--orange); }
+
+/* Progress bars */
+.progress-bar { width:100%; height:6px; background:var(--surface2); border-radius:3px; overflow:hidden; }
+.progress-fill { height:100%; border-radius:3px; transition:width .3s; }
+.progress-fill.blue { background:var(--accent); }
+.progress-fill.green { background:var(--green); }
+.progress-fill.orange { background:var(--orange); }
+
+/* Vendor cards */
+.vendor-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:24px; }
+.vendor-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px; }
+.vendor-card h4 { font-size:14px; font-weight:600; margin-bottom:4px; }
+.vendor-card .vendor-type { font-size:11px; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:12px; }
+.vendor-stat { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border); font-size:12.5px; }
+.vendor-stat:last-child { border:none; }
+.vendor-stat span:first-child { color:var(--text-dim); }
+
+/* Integration badges */
+.integrations { display:flex; gap:12px; margin-bottom:24px; }
+.integration-badge { display:flex; align-items:center; gap:8px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:12px 16px; font-size:13px; font-weight:500; }
+.integration-dot { width:8px; height:8px; border-radius:50%; }
+.integration-dot.connected { background:var(--green); }
+
+/* Modal */
+.modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:200; align-items:center; justify-content:center; backdrop-filter:blur(4px); }
+.modal-overlay.show { display:flex; }
+.modal { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); width:520px; max-height:80vh; overflow-y:auto; }
+.modal-head { padding:20px 24px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
+.modal-head h3 { font-size:16px; font-weight:600; }
+.modal-close { background:none; border:none; color:var(--text-dim); cursor:pointer; font-size:20px; }
+.modal-body { padding:24px; }
+.form-group { margin-bottom:16px; }
+.form-group label { display:block; font-size:12px; font-weight:600; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:6px; }
+.form-group input, .form-group select { width:100%; padding:9px 12px; background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text); font-size:13px; font-family:inherit; }
+.form-group input:focus, .form-group select:focus { outline:none; border-color:var(--accent); }
+.form-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.modal-footer { padding:16px 24px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:8px; }
+
+/* Uplift banner */
+.uplift-banner { background:linear-gradient(135deg, rgba(79,140,255,0.08), rgba(167,139,250,0.08)); border:1px solid rgba(79,140,255,0.2); border-radius:var(--radius); padding:20px 24px; margin-bottom:24px; display:flex; align-items:center; gap:16px; }
+.uplift-banner .icon { width:40px; height:40px; background:var(--accent-glow); border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0; }
+.uplift-banner .text h4 { font-size:14px; font-weight:600; margin-bottom:2px; }
+.uplift-banner .text p { font-size:12.5px; color:var(--text-dim); }
+
+/* Section title */
+.section-title { font-size:13px; font-weight:600; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.8px; margin-bottom:12px; margin-top:8px; }
+
+/* Cost breakdown */
+.cost-breakdown { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:24px; }
+.cost-item { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+.cost-item h4 { font-size:13px; font-weight:600; margin-bottom:10px; }
+.cost-line { display:flex; justify-content:space-between; font-size:12.5px; padding:4px 0; }
+.cost-line span:first-child { color:var(--text-dim); }
+.cost-total { border-top:1px solid var(--border); margin-top:8px; padding-top:8px; font-weight:700; font-size:13px; }
+
+/* Responsive */
+@media(max-width:1200px) { .kpi-grid { grid-template-columns:repeat(2,1fr); } .charts-row { grid-template-columns:1fr; } .vendor-grid { grid-template-columns:repeat(2,1fr); } }
+@media(max-width:768px) { .sidebar { display:none; } .main { margin-left:0; } .kpi-grid { grid-template-columns:1fr; } }
+
+/* Scrollbar */
+::-webkit-scrollbar { width:6px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+
+/* Shopify-style order tag */
+.order-tag { font-size:11px; background:var(--surface2); padding:2px 8px; border-radius:4px; color:var(--text-dim); font-weight:500; }
+
+/* Tooltip */
+.info-tip { display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; border-radius:50%; background:var(--surface2); color:var(--text-dim); font-size:10px; cursor:help; margin-left:6px; }
+
+/* Tab bar for sub-nav */
+.tab-bar { display:flex; gap:4px; margin-bottom:20px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:4px; width:fit-content; }
+.tab-btn { padding:7px 16px; border-radius:6px; font-size:12.5px; font-weight:500; cursor:pointer; color:var(--text-dim); background:transparent; border:none; font-family:inherit; transition:all .15s; }
+.tab-btn.active { background:var(--accent); color:#fff; }
+.tab-btn:hover:not(.active) { color:var(--text); }
+
+/* Animated number */
+.animate-in { animation: fadeUp 0.4s ease-out; }
+@keyframes fadeUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+
+/* Search */
+.search-input { padding:7px 12px 7px 32px; background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text); font-size:13px; font-family:inherit; width:220px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='%238b90a0' viewBox='0 0 24 24'%3E%3Cpath d='M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z' stroke='%238b90a0' stroke-width='2' fill='none'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:10px center; }
+.search-input:focus { outline:none; border-color:var(--accent); }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <h1><span>Bishop</span> Bindings</h1>
+      <p>Production Platform</p>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">Overview</div>
+      <div class="nav-item active" data-page="dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        Dashboard
+      </div>
+      <div class="nav-section">Production</div>
+      <div class="nav-item" data-page="production">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        Production Runs
+      </div>
+      <div class="nav-item" data-page="inventory">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z"/><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/></svg>
+        Inventory & Parts
+      </div>
+      <div class="nav-section">Financials</div>
+      <div class="nav-item" data-page="costs">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
+        Costs & Revenue
+      </div>
+      <div class="nav-item" data-page="vendors">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+        Vendors
+      </div>
+      <div class="nav-section">Integrations</div>
+      <div class="nav-item" data-page="integrations">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>
+        Integrations
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <span class="badge">DEMO</span>
+      <p>Sales Preview Build</p>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h2 id="pageTitle">Dashboard</h2>
+      </div>
+      <div class="topbar-right">
+        <div class="topbar-sync"><span class="dot"></span> Synced with Shopify</div>
+        <div class="avatar">BB</div>
+      </div>
+    </header>
+
+    <div class="content">
+
+      <!-- ========== DASHBOARD ========== -->
+      <div class="page active" id="page-dashboard">
+        <div class="uplift-banner animate-in">
+          <div class="icon">&#9889;</div>
+          <div class="text">
+            <h4>Replacing 12+ spreadsheet tabs with one unified platform</h4>
+            <p>Real-time sync with Shopify orders, QuickBooks financials, and your existing Google Sheets data. All production, inventory, and cost data in one place.</p>
+          </div>
+        </div>
+
+        <div class="kpi-grid animate-in">
+          <div class="kpi-card blue">
+            <div class="kpi-label">Revenue (YTD)</div>
+            <div class="kpi-value">$847,200</div>
+            <div class="kpi-sub up">&#9650; 23% vs last year</div>
+          </div>
+          <div class="kpi-card green">
+            <div class="kpi-label">Units Produced (YTD)</div>
+            <div class="kpi-value">1,842</div>
+            <div class="kpi-sub up">&#9650; 312 bindings + 1,530 skis</div>
+          </div>
+          <div class="kpi-card orange">
+            <div class="kpi-label">COGS per Binding</div>
+            <div class="kpi-value">$142.60</div>
+            <div class="kpi-sub down">&#9660; 8% from process optimization</div>
+          </div>
+          <div class="kpi-card purple">
+            <div class="kpi-label">Gross Margin</div>
+            <div class="kpi-value">62.4%</div>
+            <div class="kpi-sub up">&#9650; 3.1pts vs last year</div>
+          </div>
+        </div>
+
+        <div class="charts-row animate-in">
+          <div class="chart-card">
+            <h3>Revenue vs COGS — Monthly</h3>
+            <div class="chart-wrap"><canvas id="revCostChart"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <h3>Product Mix</h3>
+            <div class="chart-wrap"><canvas id="productMixChart"></canvas></div>
+          </div>
+        </div>
+
+        <div class="charts-row-equal animate-in">
+          <div class="chart-card">
+            <h3>Inventory Health</h3>
+            <div class="chart-wrap"><canvas id="inventoryChart"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <h3>Production Velocity</h3>
+            <div class="chart-wrap"><canvas id="velocityChart"></canvas></div>
+          </div>
+        </div>
+
+        <div class="table-card animate-in">
+          <div class="table-header">
+            <h3>Recent Shopify Orders</h3>
+            <div class="table-actions">
+              <span class="order-tag">Auto-synced</span>
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>Order</th><th>Customer</th><th>Product</th><th>Qty</th><th>Total</th><th>Status</th><th>Date</th></tr></thead>
+            <tbody>
+              <tr><td>#BB-4821</td><td>Summit Sports Co.</td><td>BMF-R Binding</td><td>24</td><td>$9,576</td><td><span class="status status-active">Fulfilled</span></td><td>Mar 14, 2026</td></tr>
+              <tr><td>#BB-4820</td><td>Jake Morrison</td><td>Bishop Ski 186cm</td><td>1</td><td>$689</td><td><span class="status status-active">Fulfilled</span></td><td>Mar 13, 2026</td></tr>
+              <tr><td>#BB-4819</td><td>Telemark Trails LLC</td><td>BMF Binding + Ski Bundle</td><td>6</td><td>$5,094</td><td><span class="status status-planning">Processing</span></td><td>Mar 12, 2026</td></tr>
+              <tr><td>#BB-4818</td><td>Sarah Chen</td><td>BMF-R Binding</td><td>1</td><td>$399</td><td><span class="status status-active">Fulfilled</span></td><td>Mar 11, 2026</td></tr>
+              <tr><td>#BB-4817</td><td>Colorado Backcountry</td><td>BMF Binding</td><td>12</td><td>$4,188</td><td><span class="status status-hold">Awaiting Parts</span></td><td>Mar 10, 2026</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ========== PRODUCTION RUNS ========== -->
+      <div class="page" id="page-production">
+        <div class="uplift-banner animate-in">
+          <div class="icon">&#128736;</div>
+          <div class="text">
+            <h4>Production run tracking — no more tab switching</h4>
+            <p>Plan runs, auto-check parts availability from inventory, and track progress from BOM to shipping. Replaces your "Production Schedule" and "Assembly Tracking" sheets.</p>
+          </div>
+        </div>
+
+        <div class="kpi-grid animate-in">
+          <div class="kpi-card blue">
+            <div class="kpi-label">Active Runs</div>
+            <div class="kpi-value">3</div>
+            <div class="kpi-sub neutral">2 bindings, 1 ski</div>
+          </div>
+          <div class="kpi-card green">
+            <div class="kpi-label">Units in Production</div>
+            <div class="kpi-value">186</div>
+            <div class="kpi-sub neutral">Target: 200 by Mar 30</div>
+          </div>
+          <div class="kpi-card orange">
+            <div class="kpi-label">Parts Utilization</div>
+            <div class="kpi-value">94%</div>
+            <div class="kpi-sub up">&#9650; Low waste</div>
+          </div>
+          <div class="kpi-card purple">
+            <div class="kpi-label">On-Time Rate</div>
+            <div class="kpi-value">97%</div>
+            <div class="kpi-sub up">&#9650; 5pts vs Q4</div>
+          </div>
+        </div>
+
+        <div class="table-card animate-in">
+          <div class="table-header">
+            <h3>Production Runs</h3>
+            <div class="table-actions">
+              <button class="btn btn-secondary" onclick="openModal('run')">+ New Run</button>
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>Run ID</th><th>Product</th><th>Qty</th><th>Start</th><th>Target</th><th>Progress</th><th>Status</th><th>Cost</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><strong>PR-2026-008</strong></td><td>BMF-R Binding</td><td>80</td><td>Mar 3</td><td>Mar 22</td>
+                <td><div style="display:flex;align-items:center;gap:8px;"><div class="progress-bar" style="width:100px"><div class="progress-fill blue" style="width:72%"></div></div><span style="font-size:12px;color:var(--text-dim)">72%</span></div></td>
+                <td><span class="status status-active">In Production</span></td>
+                <td>$11,408</td>
+              </tr>
+              <tr>
+                <td><strong>PR-2026-007</strong></td><td>BMF Binding</td><td>60</td><td>Mar 1</td><td>Mar 18</td>
+                <td><div style="display:flex;align-items:center;gap:8px;"><div class="progress-bar" style="width:100px"><div class="progress-fill green" style="width:90%"></div></div><span style="font-size:12px;color:var(--text-dim)">90%</span></div></td>
+                <td><span class="status status-active">In Production</span></td>
+                <td>$7,956</td>
+              </tr>
+              <tr>
+                <td><strong>PR-2026-006</strong></td><td>Bishop Ski 178cm</td><td>46</td><td>Feb 24</td><td>Mar 28</td>
+                <td><div style="display:flex;align-items:center;gap:8px;"><div class="progress-bar" style="width:100px"><div class="progress-fill orange" style="width:55%"></div></div><span style="font-size:12px;color:var(--text-dim)">55%</span></div></td>
+                <td><span class="status status-active">At Vendor</span></td>
+                <td>$18,860</td>
+              </tr>
+              <tr>
+                <td><strong>PR-2026-009</strong></td><td>BMF-R Binding</td><td>100</td><td>Mar 20</td><td>Apr 8</td>
+                <td><div style="display:flex;align-items:center;gap:8px;"><div class="progress-bar" style="width:100px"><div class="progress-fill blue" style="width:0%"></div></div><span style="font-size:12px;color:var(--text-dim)">0%</span></div></td>
+                <td><span class="status status-planning">Planning</span></td>
+                <td>$14,260</td>
+              </tr>
+              <tr>
+                <td><strong>PR-2026-005</strong></td><td>BMF Binding</td><td>50</td><td>Feb 10</td><td>Feb 28</td>
+                <td><div style="display:flex;align-items:center;gap:8px;"><div class="progress-bar" style="width:100px"><div class="progress-fill green" style="width:100%"></div></div><span style="font-size:12px;color:var(--text-dim)">100%</span></div></td>
+                <td><span class="status status-completed">Completed</span></td>
+                <td>$6,630</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="section-title">BOM — PR-2026-008: BMF-R Binding (80 units)</div>
+        <div class="table-card animate-in">
+          <div class="table-header">
+            <h3>Bill of Materials</h3>
+            <span class="order-tag">Auto-calculated from inventory</span>
+          </div>
+          <table>
+            <thead><tr><th>Part #</th><th>Description</th><th>Per Unit</th><th>Total Needed</th><th>In Stock</th><th>Status</th><th>Unit Cost</th><th>Ext. Cost</th></tr></thead>
+            <tbody>
+              <tr><td>BP-001</td><td>6061 Heel Plate - CNC Machined</td><td>1</td><td>80</td><td>112</td><td><span class="status status-ok">OK</span></td><td>$18.50</td><td>$1,480</td></tr>
+              <tr><td>BP-002</td><td>6061 Toe Piece Housing</td><td>1</td><td>80</td><td>95</td><td><span class="status status-ok">OK</span></td><td>$22.75</td><td>$1,820</td></tr>
+              <tr><td>BP-003</td><td>Stainless Steel Spring Assembly</td><td>2</td><td>160</td><td>180</td><td><span class="status status-ok">OK</span></td><td>$4.20</td><td>$672</td></tr>
+              <tr><td>BP-004</td><td>M4 x 20mm Flat Head Socket Cap</td><td>4</td><td>320</td><td>1,200</td><td><span class="status status-ok">OK</span></td><td>$0.35</td><td>$112</td></tr>
+              <tr><td>BP-005</td><td>M5 x 8mm Button Head - Titanium</td><td>2</td><td>160</td><td>52</td><td><span class="status status-low">Order Needed</span></td><td>$1.85</td><td>$296</td></tr>
+              <tr><td>BP-006</td><td>Delrin Pivot Bushing</td><td>2</td><td>160</td><td>340</td><td><span class="status status-ok">OK</span></td><td>$2.10</td><td>$336</td></tr>
+              <tr><td>BP-007</td><td>Rubber Toe Pad Insert</td><td>1</td><td>80</td><td>200</td><td><span class="status status-ok">OK</span></td><td>$3.40</td><td>$272</td></tr>
+              <tr><td>BP-008</td><td>Release Lever - Anodized Alum</td><td>1</td><td>80</td><td>88</td><td><span class="status status-warning">Low</span></td><td>$12.60</td><td>$1,008</td></tr>
+              <tr><td>BP-009</td><td>DIN Adjustment Screw + Washer</td><td>1</td><td>80</td><td>500</td><td><span class="status status-ok">OK</span></td><td>$1.15</td><td>$92</td></tr>
+              <tr><td>BP-010</td><td>Anti-Ice Baseplate Gasket</td><td>1</td><td>80</td><td>300</td><td><span class="status status-ok">OK</span></td><td>$0.90</td><td>$72</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ========== INVENTORY ========== -->
+      <div class="page" id="page-inventory">
+        <div class="uplift-banner animate-in">
+          <div class="icon">&#128230;</div>
+          <div class="text">
+            <h4>Live inventory across all 7 vendors</h4>
+            <p>Automatic reorder alerts, cost tracking per part, and full history. No more cross-referencing vendor emails with spreadsheet rows.</p>
+          </div>
+        </div>
+
+        <div class="kpi-grid animate-in">
+          <div class="kpi-card blue">
+            <div class="kpi-label">Total SKUs</div>
+            <div class="kpi-value">47</div>
+            <div class="kpi-sub neutral">32 binding parts, 15 ski components</div>
+          </div>
+          <div class="kpi-card green">
+            <div class="kpi-label">Inventory Value</div>
+            <div class="kpi-value">$68,420</div>
+            <div class="kpi-sub neutral">At current cost basis</div>
+          </div>
+          <div class="kpi-card orange">
+            <div class="kpi-label">Reorder Alerts</div>
+            <div class="kpi-value">4</div>
+            <div class="kpi-sub down">&#9660; Needs attention</div>
+          </div>
+          <div class="kpi-card purple">
+            <div class="kpi-label">Avg Lead Time</div>
+            <div class="kpi-value">12 days</div>
+            <div class="kpi-sub up">&#9650; Down from 18 days</div>
+          </div>
+        </div>
+
+        <div class="table-card animate-in">
+          <div class="table-header">
+            <h3>Parts Inventory</h3>
+            <div class="table-actions">
+              <input type="text" class="search-input" placeholder="Search parts..." id="partsSearch" oninput="filterParts()">
+              <button class="btn btn-secondary" onclick="openModal('part')">+ Add Part</button>
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>Part #</th><th>Description</th><th>Category</th><th>In Stock</th><th>Reorder Pt</th><th>Status</th><th>Unit Cost</th><th>Vendor</th><th>Lead Time</th></tr></thead>
+            <tbody id="partsTable">
+              <tr><td>BP-001</td><td>6061 Heel Plate - CNC Machined</td><td>Binding</td><td>112</td><td>50</td><td><span class="status status-ok">OK</span></td><td>$18.50</td><td>Front Range CNC</td><td>14 days</td></tr>
+              <tr><td>BP-002</td><td>6061 Toe Piece Housing</td><td>Binding</td><td>95</td><td>50</td><td><span class="status status-ok">OK</span></td><td>$22.75</td><td>Front Range CNC</td><td>14 days</td></tr>
+              <tr><td>BP-003</td><td>Stainless Steel Spring Assembly</td><td>Binding</td><td>180</td><td>100</td><td><span class="status status-ok">OK</span></td><td>$4.20</td><td>Rocky Mtn Springs</td><td>10 days</td></tr>
+              <tr><td>BP-004</td><td>M4 x 20mm Flat Head Socket Cap</td><td>Hardware</td><td>1,200</td><td>500</td><td><span class="status status-ok">OK</span></td><td>$0.35</td><td>Bolt Depot</td><td>5 days</td></tr>
+              <tr><td>BP-005</td><td>M5 x 8mm Button Head - Titanium</td><td>Hardware</td><td>52</td><td>100</td><td><span class="status status-low">Reorder</span></td><td>$1.85</td><td>Bolt Depot</td><td>7 days</td></tr>
+              <tr><td>BP-006</td><td>Delrin Pivot Bushing</td><td>Binding</td><td>340</td><td>100</td><td><span class="status status-ok">OK</span></td><td>$2.10</td><td>CO Plastics</td><td>8 days</td></tr>
+              <tr><td>BP-007</td><td>Rubber Toe Pad Insert</td><td>Binding</td><td>200</td><td>80</td><td><span class="status status-ok">OK</span></td><td>$3.40</td><td>CO Plastics</td><td>8 days</td></tr>
+              <tr><td>BP-008</td><td>Release Lever - Anodized Alum</td><td>Binding</td><td>88</td><td>80</td><td><span class="status status-warning">Low</span></td><td>$12.60</td><td>Front Range CNC</td><td>14 days</td></tr>
+              <tr><td>BP-009</td><td>DIN Adjustment Screw + Washer</td><td>Hardware</td><td>500</td><td>200</td><td><span class="status status-ok">OK</span></td><td>$1.15</td><td>Bolt Depot</td><td>5 days</td></tr>
+              <tr><td>BP-010</td><td>Anti-Ice Baseplate Gasket</td><td>Binding</td><td>300</td><td>100</td><td><span class="status status-ok">OK</span></td><td>$0.90</td><td>Summit Rubber Co</td><td>10 days</td></tr>
+              <tr><td>BP-011</td><td>Heel Riser Plate (2-pos)</td><td>Binding</td><td>65</td><td>60</td><td><span class="status status-warning">Low</span></td><td>$9.80</td><td>Front Range CNC</td><td>14 days</td></tr>
+              <tr><td>BP-012</td><td>Binding Baseplate - Forged</td><td>Binding</td><td>140</td><td>50</td><td><span class="status status-ok">OK</span></td><td>$28.00</td><td>Peak Forge Works</td><td>21 days</td></tr>
+              <tr><td>SK-001</td><td>Ski Core - Poplar/Ash Laminate</td><td>Ski</td><td>24</td><td>30</td><td><span class="status status-low">Reorder</span></td><td>$86.00</td><td>Alpine Composite Mfg</td><td>28 days</td></tr>
+              <tr><td>SK-002</td><td>Fiberglass Top Sheet</td><td>Ski</td><td>48</td><td>30</td><td><span class="status status-ok">OK</span></td><td>$24.50</td><td>Alpine Composite Mfg</td><td>21 days</td></tr>
+              <tr><td>SK-003</td><td>P-Tex 2000 Base Material</td><td>Ski</td><td>18</td><td>25</td><td><span class="status status-low">Reorder</span></td><td>$31.00</td><td>Alpine Composite Mfg</td><td>14 days</td></tr>
+              <tr><td>SK-004</td><td>Steel Edge - Full Wrap</td><td>Ski</td><td>92</td><td>40</td><td><span class="status status-ok">OK</span></td><td>$11.20</td><td>Alpine Composite Mfg</td><td>14 days</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ========== COSTS & REVENUE ========== -->
+      <div class="page" id="page-costs">
+        <div class="uplift-banner animate-in">
+          <div class="icon">&#128200;</div>
+          <div class="text">
+            <h4>Real-time cost visibility from BOM to bank</h4>
+            <p>Auto-synced with QuickBooks. See true COGS per product, margin analysis, and cost trends — all calculated live from your actual production data.</p>
+          </div>
+        </div>
+
+        <div class="tab-bar">
+          <button class="tab-btn active" onclick="switchCostTab(this,'cost-overview')">Overview</button>
+          <button class="tab-btn" onclick="switchCostTab(this,'cost-product')">By Product</button>
+          <button class="tab-btn" onclick="switchCostTab(this,'cost-forecast')">Forecast</button>
+        </div>
+
+        <div id="cost-overview">
+          <div class="kpi-grid animate-in">
+            <div class="kpi-card blue">
+              <div class="kpi-label">Total Revenue (YTD)</div>
+              <div class="kpi-value">$847,200</div>
+              <div class="kpi-sub up">&#9650; 23% YoY</div>
+            </div>
+            <div class="kpi-card green">
+              <div class="kpi-label">Gross Profit (YTD)</div>
+              <div class="kpi-value">$528,650</div>
+              <div class="kpi-sub up">&#9650; 62.4% margin</div>
+            </div>
+            <div class="kpi-card orange">
+              <div class="kpi-label">Total COGS (YTD)</div>
+              <div class="kpi-value">$318,550</div>
+              <div class="kpi-sub up">&#9650; 8% efficiency gain</div>
+            </div>
+            <div class="kpi-card purple">
+              <div class="kpi-label">QuickBooks Variance</div>
+              <div class="kpi-value">$240</div>
+              <div class="kpi-sub up">&#9650; 99.97% match</div>
+            </div>
+          </div>
+
+          <div class="section-title">Cost Breakdown by Product</div>
+          <div class="cost-breakdown animate-in">
+            <div class="cost-item">
+              <h4>BMF Binding</h4>
+              <div class="cost-line"><span>Raw Materials</span><span>$68.40</span></div>
+              <div class="cost-line"><span>CNC Machining</span><span>$32.00</span></div>
+              <div class="cost-line"><span>Hardware</span><span>$8.90</span></div>
+              <div class="cost-line"><span>Assembly Labor</span><span>$18.00</span></div>
+              <div class="cost-line"><span>Packaging</span><span>$5.30</span></div>
+              <div class="cost-line cost-total"><span>Total COGS</span><span>$132.60</span></div>
+              <div class="cost-line" style="color:var(--green)"><span>Retail Price</span><span>$349.00</span></div>
+              <div class="cost-line" style="color:var(--green)"><span>Margin</span><span>62.0%</span></div>
+            </div>
+            <div class="cost-item">
+              <h4>BMF-R Binding</h4>
+              <div class="cost-line"><span>Raw Materials</span><span>$74.20</span></div>
+              <div class="cost-line"><span>CNC Machining</span><span>$36.00</span></div>
+              <div class="cost-line"><span>Hardware (Ti)</span><span>$12.40</span></div>
+              <div class="cost-line"><span>Assembly Labor</span><span>$18.00</span></div>
+              <div class="cost-line"><span>Packaging</span><span>$5.30</span></div>
+              <div class="cost-line cost-total"><span>Total COGS</span><span>$145.90</span></div>
+              <div class="cost-line" style="color:var(--green)"><span>Retail Price</span><span>$399.00</span></div>
+              <div class="cost-line" style="color:var(--green)"><span>Margin</span><span>63.4%</span></div>
+            </div>
+            <div class="cost-item">
+              <h4>Bishop Ski</h4>
+              <div class="cost-line"><span>Core Laminate</span><span>$86.00</span></div>
+              <div class="cost-line"><span>Fiberglass/Epoxy</span><span>$42.50</span></div>
+              <div class="cost-line"><span>Base + Edges</span><span>$42.20</span></div>
+              <div class="cost-line"><span>Top Sheet / Graphics</span><span>$38.00</span></div>
+              <div class="cost-line"><span>Vendor Mfg Fee</span><span>$180.00</span></div>
+              <div class="cost-line cost-total"><span>Total COGS</span><span>$388.70</span></div>
+              <div class="cost-line" style="color:var(--green)"><span>Retail Price</span><span>$689.00</span></div>
+              <div class="cost-line" style="color:var(--green)"><span>Margin</span><span>43.6%</span></div>
+            </div>
+          </div>
+
+          <div class="charts-row animate-in">
+            <div class="chart-card">
+              <h3>COGS Trend — 12 Month Rolling</h3>
+              <div class="chart-wrap"><canvas id="cogsTrendChart"></canvas></div>
+            </div>
+            <div class="chart-card">
+              <h3>Cost Category Split</h3>
+              <div class="chart-wrap"><canvas id="costCategoryChart"></canvas></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="cost-product" style="display:none">
+          <div class="table-card animate-in">
+            <div class="table-header"><h3>Product Profitability</h3></div>
+            <table>
+              <thead><tr><th>Product</th><th>Units Sold</th><th>Revenue</th><th>COGS</th><th>Gross Profit</th><th>Margin</th><th>Trend</th></tr></thead>
+              <tbody>
+                <tr><td><strong>BMF Binding</strong></td><td>482</td><td>$168,218</td><td>$63,913</td><td>$104,305</td><td>62.0%</td><td><span class="kpi-sub up" style="display:inline-flex">&#9650; 2.1%</span></td></tr>
+                <tr><td><strong>BMF-R Binding</strong></td><td>624</td><td>$248,976</td><td>$91,042</td><td>$157,934</td><td>63.4%</td><td><span class="kpi-sub up" style="display:inline-flex">&#9650; 4.2%</span></td></tr>
+                <tr><td><strong>Bishop Ski 178cm</strong></td><td>310</td><td>$213,590</td><td>$120,497</td><td>$93,093</td><td>43.6%</td><td><span class="kpi-sub up" style="display:inline-flex">&#9650; 1.8%</span></td></tr>
+                <tr><td><strong>Bishop Ski 186cm</strong></td><td>296</td><td>$203,944</td><td>$115,095</td><td>$88,849</td><td>43.6%</td><td><span class="kpi-sub neutral" style="display:inline-flex">&#9644; Flat</span></td></tr>
+                <tr><td><strong>Binding + Ski Bundle</strong></td><td>18</td><td>$15,282</td><td>$9,612</td><td>$5,670</td><td>37.1%</td><td><span class="kpi-sub up" style="display:inline-flex">&#9650; New</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="cost-forecast" style="display:none">
+          <div class="kpi-grid animate-in">
+            <div class="kpi-card blue">
+              <div class="kpi-label">Projected Revenue (2026)</div>
+              <div class="kpi-value">$1.42M</div>
+              <div class="kpi-sub up">&#9650; Based on current run rate</div>
+            </div>
+            <div class="kpi-card green">
+              <div class="kpi-label">Projected Margin</div>
+              <div class="kpi-value">61.8%</div>
+              <div class="kpi-sub neutral">Assumes current cost basis</div>
+            </div>
+            <div class="kpi-card orange">
+              <div class="kpi-label">Material Cost Risk</div>
+              <div class="kpi-value">+$12K</div>
+              <div class="kpi-sub down">&#9660; Aluminum price exposure</div>
+            </div>
+            <div class="kpi-card purple">
+              <div class="kpi-label">Break-even (Monthly)</div>
+              <div class="kpi-value">$38K</div>
+              <div class="kpi-sub up">&#9650; Currently 3.2x</div>
+            </div>
+          </div>
+          <div class="chart-card animate-in">
+            <h3>Revenue Forecast — 2026</h3>
+            <div class="chart-wrap"><canvas id="forecastChart"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========== VENDORS ========== -->
+      <div class="page" id="page-vendors">
+        <div class="uplift-banner animate-in">
+          <div class="icon">&#129309;</div>
+          <div class="text">
+            <h4>Vendor management in one place</h4>
+            <p>Track all 7 vendors — 6 for binding components, 1 for ski manufacturing. See spend, lead times, and performance at a glance.</p>
+          </div>
+        </div>
+
+        <div class="vendor-grid animate-in">
+          <div class="vendor-card">
+            <h4>Front Range CNC</h4>
+            <div class="vendor-type">Binding Components &#x2022; Boulder, CO</div>
+            <div class="vendor-stat"><span>Parts Supplied</span><span>4 SKUs</span></div>
+            <div class="vendor-stat"><span>YTD Spend</span><span>$48,200</span></div>
+            <div class="vendor-stat"><span>Avg Lead Time</span><span>14 days</span></div>
+            <div class="vendor-stat"><span>On-Time Rate</span><span style="color:var(--green)">96%</span></div>
+            <div class="vendor-stat"><span>Quality Rate</span><span style="color:var(--green)">99.2%</span></div>
+          </div>
+          <div class="vendor-card">
+            <h4>Alpine Composite Mfg</h4>
+            <div class="vendor-type">Ski Manufacturing &#x2022; Salt Lake City, UT</div>
+            <div class="vendor-stat"><span>Role</span><span>Full Ski Build</span></div>
+            <div class="vendor-stat"><span>YTD Spend</span><span>$142,600</span></div>
+            <div class="vendor-stat"><span>Avg Lead Time</span><span>28 days</span></div>
+            <div class="vendor-stat"><span>On-Time Rate</span><span style="color:var(--green)">94%</span></div>
+            <div class="vendor-stat"><span>Quality Rate</span><span style="color:var(--green)">98.8%</span></div>
+          </div>
+          <div class="vendor-card">
+            <h4>Rocky Mtn Springs</h4>
+            <div class="vendor-type">Spring Assemblies &#x2022; Denver, CO</div>
+            <div class="vendor-stat"><span>Parts Supplied</span><span>2 SKUs</span></div>
+            <div class="vendor-stat"><span>YTD Spend</span><span>$18,400</span></div>
+            <div class="vendor-stat"><span>Avg Lead Time</span><span>10 days</span></div>
+            <div class="vendor-stat"><span>On-Time Rate</span><span style="color:var(--green)">98%</span></div>
+            <div class="vendor-stat"><span>Quality Rate</span><span style="color:var(--green)">99.5%</span></div>
+          </div>
+          <div class="vendor-card">
+            <h4>Bolt Depot</h4>
+            <div class="vendor-type">Fasteners & Hardware &#x2022; Online</div>
+            <div class="vendor-stat"><span>Parts Supplied</span><span>8 SKUs</span></div>
+            <div class="vendor-stat"><span>YTD Spend</span><span>$6,800</span></div>
+            <div class="vendor-stat"><span>Avg Lead Time</span><span>5 days</span></div>
+            <div class="vendor-stat"><span>On-Time Rate</span><span style="color:var(--green)">99%</span></div>
+            <div class="vendor-stat"><span>Quality Rate</span><span style="color:var(--green)">99.9%</span></div>
+          </div>
+          <div class="vendor-card">
+            <h4>CO Plastics</h4>
+            <div class="vendor-type">Polymer Components &#x2022; Fort Collins, CO</div>
+            <div class="vendor-stat"><span>Parts Supplied</span><span>3 SKUs</span></div>
+            <div class="vendor-stat"><span>YTD Spend</span><span>$12,300</span></div>
+            <div class="vendor-stat"><span>Avg Lead Time</span><span>8 days</span></div>
+            <div class="vendor-stat"><span>On-Time Rate</span><span style="color:var(--orange)">91%</span></div>
+            <div class="vendor-stat"><span>Quality Rate</span><span style="color:var(--green)">98.4%</span></div>
+          </div>
+          <div class="vendor-card">
+            <h4>Summit Rubber Co</h4>
+            <div class="vendor-type">Gaskets & Seals &#x2022; Leadville, CO</div>
+            <div class="vendor-stat"><span>Parts Supplied</span><span>2 SKUs</span></div>
+            <div class="vendor-stat"><span>YTD Spend</span><span>$4,100</span></div>
+            <div class="vendor-stat"><span>Avg Lead Time</span><span>10 days</span></div>
+            <div class="vendor-stat"><span>On-Time Rate</span><span style="color:var(--green)">97%</span></div>
+            <div class="vendor-stat"><span>Quality Rate</span><span style="color:var(--green)">99.0%</span></div>
+          </div>
+          <div class="vendor-card">
+            <h4>Peak Forge Works</h4>
+            <div class="vendor-type">Forged Components &#x2022; Pueblo, CO</div>
+            <div class="vendor-stat"><span>Parts Supplied</span><span>1 SKU</span></div>
+            <div class="vendor-stat"><span>YTD Spend</span><span>$22,400</span></div>
+            <div class="vendor-stat"><span>Avg Lead Time</span><span>21 days</span></div>
+            <div class="vendor-stat"><span>On-Time Rate</span><span style="color:var(--green)">95%</span></div>
+            <div class="vendor-stat"><span>Quality Rate</span><span style="color:var(--green)">99.1%</span></div>
+          </div>
+        </div>
+
+        <div class="charts-row-equal animate-in">
+          <div class="chart-card">
+            <h3>Vendor Spend Distribution (YTD)</h3>
+            <div class="chart-wrap"><canvas id="vendorSpendChart"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <h3>Lead Time Comparison</h3>
+            <div class="chart-wrap"><canvas id="vendorLeadChart"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========== INTEGRATIONS ========== -->
+      <div class="page" id="page-integrations">
+        <div class="uplift-banner animate-in">
+          <div class="icon">&#128279;</div>
+          <div class="text">
+            <h4>Your tools, connected</h4>
+            <p>Bishop Bindings runs on Shopify, Google Sheets, and QuickBooks. This platform syncs with all three — eliminating manual data entry and copy-paste errors.</p>
+          </div>
+        </div>
+
+        <div class="section-title">Connected Integrations</div>
+        <div class="vendor-grid animate-in">
+          <div class="vendor-card" style="border-left:3px solid var(--green)">
+            <h4>Shopify</h4>
+            <div class="vendor-type">E-Commerce &#x2022; Primary Sales Channel</div>
+            <div class="vendor-stat"><span>Status</span><span style="color:var(--green)">&#9679; Connected</span></div>
+            <div class="vendor-stat"><span>Sync Frequency</span><span>Real-time</span></div>
+            <div class="vendor-stat"><span>Last Sync</span><span>2 min ago</span></div>
+            <div class="vendor-stat"><span>Orders Synced (MTD)</span><span>47</span></div>
+            <div class="vendor-stat"><span>Data Flow</span><span>Orders &#8594; Production</span></div>
+          </div>
+          <div class="vendor-card" style="border-left:3px solid var(--green)">
+            <h4>QuickBooks Online</h4>
+            <div class="vendor-type">Accounting &#x2022; Financial System of Record</div>
+            <div class="vendor-stat"><span>Status</span><span style="color:var(--green)">&#9679; Connected</span></div>
+            <div class="vendor-stat"><span>Sync Frequency</span><span>Hourly</span></div>
+            <div class="vendor-stat"><span>Last Sync</span><span>34 min ago</span></div>
+            <div class="vendor-stat"><span>Variance</span><span>$240 (0.03%)</span></div>
+            <div class="vendor-stat"><span>Data Flow</span><span>COGS &#8596; Reconciliation</span></div>
+          </div>
+          <div class="vendor-card" style="border-left:3px solid var(--green)">
+            <h4>Google Sheets</h4>
+            <div class="vendor-type">Data Import &#x2022; Legacy BOM & Costing</div>
+            <div class="vendor-stat"><span>Status</span><span style="color:var(--green)">&#9679; Connected</span></div>
+            <div class="vendor-stat"><span>Sync Frequency</span><span>On import</span></div>
+            <div class="vendor-stat"><span>Sheets Imported</span><span>12 tabs</span></div>
+            <div class="vendor-stat"><span>Migration</span><span>Complete</span></div>
+            <div class="vendor-stat"><span>Data Flow</span><span>Import &#8594; Platform</span></div>
+          </div>
+        </div>
+
+        <div class="section-title">What Gets Replaced</div>
+        <div class="table-card animate-in">
+          <table>
+            <thead><tr><th>Current Process</th><th>Tool</th><th>Pain Point</th><th>Platform Solution</th><th>Time Saved</th></tr></thead>
+            <tbody>
+              <tr><td>BOM cost tracking</td><td>Google Sheets</td><td>Manual updates, formula errors</td><td>Auto-calculated from live inventory</td><td>4 hrs/week</td></tr>
+              <tr><td>Production scheduling</td><td>Google Sheets</td><td>No inventory check, version conflicts</td><td>Integrated run planner with parts check</td><td>3 hrs/week</td></tr>
+              <tr><td>Order fulfillment</td><td>Shopify + Sheets</td><td>Copy-paste between systems</td><td>Auto-sync orders to production queue</td><td>5 hrs/week</td></tr>
+              <tr><td>Vendor PO tracking</td><td>Email + Sheets</td><td>Lost emails, no history</td><td>Centralized vendor portal</td><td>2 hrs/week</td></tr>
+              <tr><td>Financial reconciliation</td><td>QuickBooks + Sheets</td><td>Monthly manual reconciliation</td><td>Real-time COGS sync</td><td>6 hrs/month</td></tr>
+              <tr><td>Inventory counts</td><td>Google Sheets</td><td>Stale data, no alerts</td><td>Live counts with reorder alerts</td><td>3 hrs/week</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="kpi-grid animate-in">
+          <div class="kpi-card green" style="grid-column:span 2">
+            <div class="kpi-label">Estimated Time Savings</div>
+            <div class="kpi-value">17+ hours/week</div>
+            <div class="kpi-sub up">Previously spent on manual data entry, cross-referencing, and reconciliation</div>
+          </div>
+          <div class="kpi-card purple" style="grid-column:span 2">
+            <div class="kpi-label">Error Reduction</div>
+            <div class="kpi-value">~95%</div>
+            <div class="kpi-sub up">Eliminating manual copy-paste between Sheets, Shopify, and QuickBooks</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- New Run Modal -->
+<div class="modal-overlay" id="modal-run">
+  <div class="modal">
+    <div class="modal-head"><h3>New Production Run</h3><button class="modal-close" onclick="closeModal('run')">&times;</button></div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Product</label>
+        <select><option>BMF Binding</option><option>BMF-R Binding</option><option>Bishop Ski 178cm</option><option>Bishop Ski 186cm</option></select>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Quantity</label><input type="number" value="50" /></div>
+        <div class="form-group"><label>Target Date</label><input type="date" value="2026-04-15" /></div>
+      </div>
+      <div class="form-group"><label>Priority</label><select><option>Normal</option><option>High</option><option>Rush</option></select></div>
+      <div class="form-group"><label>Notes</label><input type="text" placeholder="Optional notes..." /></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('run')">Cancel</button>
+      <button class="btn btn-primary" onclick="closeModal('run')">Create Run</button>
+    </div>
+  </div>
+</div>
+
+<!-- New Part Modal -->
+<div class="modal-overlay" id="modal-part">
+  <div class="modal">
+    <div class="modal-head"><h3>Add Part</h3><button class="modal-close" onclick="closeModal('part')">&times;</button></div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group"><label>Part Number</label><input type="text" placeholder="BP-XXX" /></div>
+        <div class="form-group"><label>Category</label><select><option>Binding</option><option>Hardware</option><option>Ski</option></select></div>
+      </div>
+      <div class="form-group"><label>Description</label><input type="text" placeholder="Part description..." /></div>
+      <div class="form-row">
+        <div class="form-group"><label>Unit Cost</label><input type="text" placeholder="$0.00" /></div>
+        <div class="form-group"><label>Reorder Point</label><input type="number" placeholder="100" /></div>
+      </div>
+      <div class="form-group"><label>Vendor</label><select><option>Front Range CNC</option><option>Alpine Composite Mfg</option><option>Rocky Mtn Springs</option><option>Bolt Depot</option><option>CO Plastics</option><option>Summit Rubber Co</option><option>Peak Forge Works</option></select></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('part')">Cancel</button>
+      <button class="btn btn-primary" onclick="closeModal('part')">Add Part</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Navigation
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', () => {
+    document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+    item.classList.add('active');
+    const page = item.dataset.page;
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById('page-' + page).classList.add('active');
+    document.getElementById('pageTitle').textContent = item.textContent.trim();
+    initCharts();
+  });
+});
+
+// Modals
+function openModal(id) { document.getElementById('modal-' + id).classList.add('show'); }
+function closeModal(id) { document.getElementById('modal-' + id).classList.remove('show'); }
+
+// Cost tabs
+function switchCostTab(btn, tabId) {
+  btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  ['cost-overview','cost-product','cost-forecast'].forEach(id => {
+    document.getElementById(id).style.display = id === tabId ? 'block' : 'none';
+  });
+  initCharts();
+}
+
+// Parts search
+function filterParts() {
+  const q = document.getElementById('partsSearch').value.toLowerCase();
+  document.querySelectorAll('#partsTable tr').forEach(row => {
+    row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+
+// Charts
+const chartInstances = {};
+function destroyChart(id) { if (chartInstances[id]) { chartInstances[id].destroy(); delete chartInstances[id]; } }
+
+const chartColors = {
+  blue: '#4f8cff', green: '#34d399', orange: '#fbbf24', purple: '#a78bfa', red: '#f87171',
+  blueDim: 'rgba(79,140,255,0.15)', greenDim: 'rgba(52,211,153,0.15)', orangeDim: 'rgba(251,191,36,0.15)'
+};
+const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const gridColor = 'rgba(46,51,65,0.6)';
+const defaultScales = {
+  x: { grid: { color: gridColor }, ticks: { color: '#8b90a0', font: { size: 11 } } },
+  y: { grid: { color: gridColor }, ticks: { color: '#8b90a0', font: { size: 11 } } }
+};
+const defaultPlugins = { legend: { labels: { color: '#e4e7ef', font: { size: 11 }, boxWidth: 12, padding: 16 } } };
+
+function initCharts() {
+  // Revenue vs COGS
+  const rc = document.getElementById('revCostChart');
+  if (rc && rc.offsetParent !== null) {
+    destroyChart('revCost');
+    chartInstances['revCost'] = new Chart(rc, {
+      type: 'bar',
+      data: {
+        labels: months.slice(0,3),
+        datasets: [
+          { label: 'Revenue', data: [245000, 298000, 304200], backgroundColor: chartColors.blue, borderRadius: 4 },
+          { label: 'COGS', data: [92000, 112000, 114550], backgroundColor: chartColors.orange, borderRadius: 4 }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, scales: defaultScales, plugins: defaultPlugins }
+    });
+  }
+
+  // Product Mix
+  const pm = document.getElementById('productMixChart');
+  if (pm && pm.offsetParent !== null) {
+    destroyChart('productMix');
+    chartInstances['productMix'] = new Chart(pm, {
+      type: 'doughnut',
+      data: {
+        labels: ['BMF Binding', 'BMF-R Binding', 'Bishop Ski 178', 'Bishop Ski 186', 'Bundles'],
+        datasets: [{ data: [168218, 248976, 213590, 203944, 15282], backgroundColor: [chartColors.blue, chartColors.purple, chartColors.green, chartColors.orange, chartColors.red] }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { ...defaultPlugins, legend: { position: 'right', labels: { color: '#e4e7ef', font: { size: 11 }, boxWidth: 12, padding: 10 } } } }
+    });
+  }
+
+  // Inventory Health
+  const ih = document.getElementById('inventoryChart');
+  if (ih && ih.offsetParent !== null) {
+    destroyChart('inventory');
+    chartInstances['inventory'] = new Chart(ih, {
+      type: 'bar',
+      data: {
+        labels: ['Heel Plate','Toe Piece','Springs','M4 Bolts','Ti Bolts','Bushings','Toe Pads','Lever','Baseplate','Ski Core'],
+        datasets: [
+          { label: 'In Stock', data: [112,95,180,1200,52,340,200,88,140,24], backgroundColor: chartColors.green },
+          { label: 'Reorder Point', data: [50,50,100,500,100,100,80,80,50,30], backgroundColor: 'rgba(248,113,113,0.3)', borderColor: chartColors.red, borderWidth: 1 }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y', scales: { x: { grid: { color: gridColor }, ticks: { color: '#8b90a0', font: { size: 10 } } }, y: { grid: { color: gridColor }, ticks: { color: '#8b90a0', font: { size: 10 } } } }, plugins: defaultPlugins }
+    });
+  }
+
+  // Velocity
+  const vc = document.getElementById('velocityChart');
+  if (vc && vc.offsetParent !== null) {
+    destroyChart('velocity');
+    chartInstances['velocity'] = new Chart(vc, {
+      type: 'line',
+      data: {
+        labels: ['W1','W2','W3','W4','W5','W6','W7','W8','W9','W10','W11','W12'],
+        datasets: [
+          { label: 'Bindings/Week', data: [22,28,25,30,32,28,35,34,38,36,40,38], borderColor: chartColors.blue, backgroundColor: chartColors.blueDim, fill: true, tension: 0.3 },
+          { label: 'Skis/Week', data: [0,0,12,15,18,14,20,22,18,24,22,20], borderColor: chartColors.green, backgroundColor: chartColors.greenDim, fill: true, tension: 0.3 }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, scales: defaultScales, plugins: defaultPlugins }
+    });
+  }
+
+  // COGS Trend
+  const ct = document.getElementById('cogsTrendChart');
+  if (ct && ct.offsetParent !== null) {
+    destroyChart('cogsTrend');
+    chartInstances['cogsTrend'] = new Chart(ct, {
+      type: 'line',
+      data: {
+        labels: ['Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar'],
+        datasets: [
+          { label: 'Binding COGS', data: [148,152,150,147,145,143,142,140,138,142,141,142.6], borderColor: chartColors.blue, tension: 0.3, pointRadius: 3 },
+          { label: 'Ski COGS', data: [410,405,402,398,395,392,390,389,388,390,389,388.7], borderColor: chartColors.green, tension: 0.3, pointRadius: 3 }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, scales: { ...defaultScales, y: { ...defaultScales.y, title: { display: true, text: '$ per unit', color: '#8b90a0' } } }, plugins: defaultPlugins }
+    });
+  }
+
+  // Cost Category
+  const cc = document.getElementById('costCategoryChart');
+  if (cc && cc.offsetParent !== null) {
+    destroyChart('costCategory');
+    chartInstances['costCategory'] = new Chart(cc, {
+      type: 'doughnut',
+      data: {
+        labels: ['Raw Materials', 'CNC/Machining', 'Vendor Mfg', 'Hardware', 'Labor', 'Packaging'],
+        datasets: [{ data: [142400, 48200, 96000, 12800, 14200, 4950], backgroundColor: [chartColors.blue, chartColors.purple, chartColors.green, chartColors.orange, chartColors.red, '#64748b'] }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { ...defaultPlugins, legend: { position: 'right', labels: { color: '#e4e7ef', font: { size: 11 }, boxWidth: 12, padding: 10 } } } }
+    });
+  }
+
+  // Forecast
+  const fc = document.getElementById('forecastChart');
+  if (fc && fc.offsetParent !== null) {
+    destroyChart('forecast');
+    chartInstances['forecast'] = new Chart(fc, {
+      type: 'line',
+      data: {
+        labels: months,
+        datasets: [
+          { label: 'Actual Revenue', data: [245000, 298000, 304200, null, null, null, null, null, null, null, null, null], borderColor: chartColors.blue, backgroundColor: chartColors.blueDim, fill: true, tension: 0.3, pointRadius: 4 },
+          { label: 'Projected Revenue', data: [245000, 298000, 304200, 112000, 98000, 85000, 72000, 68000, 82000, 105000, 142000, 168000], borderColor: chartColors.purple, borderDash: [5,5], tension: 0.3, pointRadius: 3 },
+          { label: 'Projected COGS', data: [92000, 112000, 114550, 42000, 37000, 32000, 27000, 25500, 31000, 39500, 53500, 63200], borderColor: chartColors.orange, borderDash: [5,5], tension: 0.3, pointRadius: 3 }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, scales: defaultScales, plugins: defaultPlugins }
+    });
+  }
+
+  // Vendor Spend
+  const vs = document.getElementById('vendorSpendChart');
+  if (vs && vs.offsetParent !== null) {
+    destroyChart('vendorSpend');
+    chartInstances['vendorSpend'] = new Chart(vs, {
+      type: 'doughnut',
+      data: {
+        labels: ['Alpine Composite', 'Front Range CNC', 'Peak Forge', 'Rocky Mtn Springs', 'CO Plastics', 'Bolt Depot', 'Summit Rubber'],
+        datasets: [{ data: [142600, 48200, 22400, 18400, 12300, 6800, 4100], backgroundColor: [chartColors.green, chartColors.blue, chartColors.purple, chartColors.orange, '#f472b6', chartColors.red, '#64748b'] }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { ...defaultPlugins, legend: { position: 'right', labels: { color: '#e4e7ef', font: { size: 11 }, boxWidth: 12, padding: 8 } } } }
+    });
+  }
+
+  // Vendor Lead Time
+  const vl = document.getElementById('vendorLeadChart');
+  if (vl && vl.offsetParent !== null) {
+    destroyChart('vendorLead');
+    chartInstances['vendorLead'] = new Chart(vl, {
+      type: 'bar',
+      data: {
+        labels: ['Bolt Depot', 'CO Plastics', 'Rocky Mtn', 'Summit Rubber', 'Front Range', 'Peak Forge', 'Alpine Comp'],
+        datasets: [{ label: 'Avg Lead Time (days)', data: [5, 8, 10, 10, 14, 21, 28], backgroundColor: [chartColors.green, chartColors.green, chartColors.blue, chartColors.blue, chartColors.orange, chartColors.orange, chartColors.red], borderRadius: 4 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y', scales: { x: { grid: { color: gridColor }, ticks: { color: '#8b90a0' } }, y: { grid: { display: false }, ticks: { color: '#8b90a0', font: { size: 11 } } } }, plugins: { legend: { display: false } } }
+    });
+  }
+}
+
+// Init on load
+initCharts();
+</script>
+</body>
+</html>
